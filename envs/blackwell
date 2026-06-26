@@ -1,0 +1,26 @@
+# TFCI env fragment: override hermetic CUDA/cuDNN and add Blackwell sm_120.
+#
+# This file is copied into tensorflow-src/ci/official/envs/ at build time and
+# referenced via the TFCI=... composition. It must be sourced AFTER linux_x86_cuda
+# so that TFCI_BAZEL_COMMON_ARGS is already defined and we can append to it.
+#
+# Defaults in r2.21/.bazelrc that we are overriding:
+#   HERMETIC_CUDA_VERSION="12.5.1"        -> 12.8.1 (needed for sm_120 codegen)
+#   HERMETIC_CUDNN_VERSION="9.3.0"        -> 9.7.0 (matches CUDA 12.8.x)
+#   HERMETIC_CUDA_COMPUTE_CAPABILITIES=   -> add sm_120 + compute_120 PTX forward-compat
+#       "sm_60,sm_70,sm_80,sm_89,compute_90"
+#
+# Compiler: r2.21 ships hermetic clang 18, which rejects --cuda-gpu-arch=sm_120.
+# Switch the CUDA compiler to nvcc (from cuda_nvcc/bin/nvcc, version 12.8.1 below);
+# nvcc 12.8+ knows sm_120. We keep clang as the host C++ compiler (TF_NVCC_CLANG=1
+# means "nvcc for .cu, clang for host").
+TFCI_BAZEL_COMMON_ARGS="$TFCI_BAZEL_COMMON_ARGS \
+  --repo_env=HERMETIC_CUDA_VERSION=${HERMETIC_CUDA_VERSION:-12.8.1} \
+  --repo_env=HERMETIC_CUDNN_VERSION=${HERMETIC_CUDNN_VERSION:-9.7.0} \
+  --repo_env=HERMETIC_CUDA_COMPUTE_CAPABILITIES=${HERMETIC_CUDA_COMPUTE_CAPABILITIES:-sm_80,sm_89,sm_90,sm_120,compute_120} \
+  --@local_config_cuda//:cuda_compiler=nvcc \
+  --action_env=TF_NVCC_CLANG=1"
+
+# ci_default unconditionally sets TFCI_OUTPUT_DIR=, so we (re-)set it here.
+# Our build.sh mounts the host wheels/ dir at /tf/pkg inside the container.
+TFCI_OUTPUT_DIR=/tf/pkg
